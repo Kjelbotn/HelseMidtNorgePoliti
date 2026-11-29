@@ -464,13 +464,6 @@ public final class PoliceData extends SavedData {
         setDirty();
     }
     public boolean isYardConfigured() { return yardConfigured; }
-    public boolean setYardOpen(boolean open) {
-        if (!yardConfigured) return false;
-        yardOpen=open;
-        if (!open) yardVisitEnds.clear();
-        setDirty();
-        return true;
-    }
     public boolean isInsideYard(ServerPlayer player) {
         return yardConfigured && player.level().dimension().location().toString().equals(yardDimension)
             && player.getX() >= yardMinX && player.getX() <= yardMaxX+1
@@ -481,20 +474,19 @@ public final class PoliceData extends SavedData {
 
     private void tickYardVisit(ServerPlayer player) {
         UUID id=player.getUUID();
-        if (!yardOpen) {
-            if (yardVisitEnds.remove(id)!=null) setDirty();
-            return;
-        }
         long now=System.currentTimeMillis();
         Long ends=yardVisitEnds.get(id);
+        // The timer starts automatically the first time the inmate enters the configured yard.
+        // It continues even if the inmate walks back inside before the two minutes are up.
         if (ends==null && isInsideYard(player)) {
             ends=now+120_000L;
             yardVisitEnds.put(id,ends);
             setDirty();
-            player.sendSystemMessage(Component.literal("§aDu har fått 2 minutter i luftehagen."));
+            player.sendSystemMessage(Component.literal("§aDu har gått ut i luftegården. Luftetiden på 2 minutter starter nå."));
         }
+        if (ends==null) return;
         long remaining=Math.max(0L,ends-now);
-        if (isInsideYard(player)) player.displayClientMessage(Component.literal(String.format(java.util.Locale.ROOT,
+        player.displayClientMessage(Component.literal(String.format(java.util.Locale.ROOT,
             "§aLuftetid igjen: §f%02d:%02d",remaining/60_000L,(remaining/1_000L)%60L)),true);
         if (remaining<=0L) {
             yardVisitEnds.remove(id);
