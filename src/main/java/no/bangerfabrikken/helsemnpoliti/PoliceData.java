@@ -467,6 +467,7 @@ public final class PoliceData extends SavedData {
     public boolean setYardOpen(boolean open) {
         if (!yardConfigured) return false;
         yardOpen=open;
+        if (!open) yardVisitEnds.clear();
         setDirty();
         return true;
     }
