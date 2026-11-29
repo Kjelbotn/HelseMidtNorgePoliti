@@ -462,25 +462,10 @@ public final class PoliceEvents {
                     context.getSource().sendSuccess(() -> Component.literal("§aAndre hjørne av luftehagen er lagret."),true);
                     return Command.SINGLE_SUCCESS;
                 }))
-                .then(Commands.literal("open").requires(source -> PoliceData.get(source.getServer()).isPolice(source)).executes(context -> {
-                    PoliceData data=PoliceData.get(context.getSource().getServer());
-                    if(!data.setYardOpen(true)) { context.getSource().sendFailure(Component.literal("Luftehagen er ikke konfigurert. Bruk /j yard pos1 og /j yard pos2.")); return 0; }
-                    context.getSource().sendSuccess(() -> Component.literal("§aLuftehagen er åpnet. Innsatte kan gå dit på egen hånd."),true);
-                    return Command.SINGLE_SUCCESS;
-                }))
-                .then(Commands.literal("close").requires(source -> PoliceData.get(source.getServer()).isPolice(source)).executes(context -> {
-                    PoliceData data=PoliceData.get(context.getSource().getServer());
-                    if(!data.isYardConfigured()) { context.getSource().sendFailure(Component.literal("Luftehagen er ikke konfigurert.")); return 0; }
-                    for(ServerPlayer online:context.getSource().getServer().getPlayerList().getPlayers()) {
-                        if(data.isJailed(online.getUUID()) && data.isInsideYard(online)) data.returnToCell(online);
-                    }
-                    data.setYardOpen(false);
-                    context.getSource().sendSuccess(() -> Component.literal("§eLuftehagen er stengt."),true);
-                    return Command.SINGLE_SUCCESS;
-                })))
+)
             .executes(context -> {
                 context.getSource().sendSuccess(() -> Component.literal("§9/j list §7- innsatte | §9/j check <spiller> §7- fengselsstatus"),false);
-                context.getSource().sendSuccess(() -> Component.literal("§9/j yard pos1|pos2 §7- konfigurer luftehage | §9/j yard open|close §7- styr lufting"),false);
+                context.getSource().sendSuccess(() -> Component.literal("§9/j yard pos1|pos2 §7- marker luftegårdens grenser. Innsatte åpner døren selv."),false);
                 return Command.SINGLE_SUCCESS;
             }));
         dispatcher.register(Commands.literal("politi")
