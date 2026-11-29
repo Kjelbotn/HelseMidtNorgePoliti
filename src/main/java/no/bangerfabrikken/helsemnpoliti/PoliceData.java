@@ -482,11 +482,10 @@ public final class PoliceData extends SavedData {
     public boolean setMainEntranceDoor(ServerPlayer player) {
         net.minecraft.world.phys.HitResult hit = player.pick(6.0D, 0.0F, false);
         if (!(hit instanceof net.minecraft.world.phys.BlockHitResult blockHit)) return false;
+        // Accept modded door blocks as well as vanilla doors. Some doors (for example
+        // Ad Astra's Iron Sliding Door) do not extend vanilla DoorBlock.
         net.minecraft.core.BlockPos pos = blockHit.getBlockPos();
-        net.minecraft.world.level.block.state.BlockState state = player.level().getBlockState(pos);
-        if (!(state.getBlock() instanceof net.minecraft.world.level.block.DoorBlock)) return false;
-        if (state.getValue(net.minecraft.world.level.block.DoorBlock.HALF)
-            == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER) pos = pos.below();
+        if (player.level().getBlockState(pos).isAir()) return false;
         mainEntranceDimension = player.level().dimension().location().toString();
         mainEntranceX = pos.getX(); mainEntranceY = pos.getY(); mainEntranceZ = pos.getZ();
         mainEntranceConfigured = true;
