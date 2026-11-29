@@ -1,0 +1,10 @@
+{
+  "danger_siren_alarm": {
+    "sounds": [
+      {
+        "name": "helsemnpoliti:danger_siren_alarm",
+        "stream": true
+      }
+    ]
+  }
+}
