@@ -40,6 +40,10 @@ public final class PoliceData extends SavedData {
     private int yardMinX, yardMinY, yardMinZ, yardMaxX, yardMaxY, yardMaxZ;
     private boolean yardConfigured;
     private boolean yardOpen;
+    private String mainEntranceDimension = "";
+    private int mainEntranceX, mainEntranceY, mainEntranceZ;
+    private boolean mainEntranceConfigured;
+    private final Map<UUID, Long> pendingMainEntranceSirenRepeats = new HashMap<>();
     private final Map<UUID, Long> yardVisitEnds = new HashMap<>();
     private boolean nightLockdown;
     private boolean policeBaseConfigured;
@@ -126,6 +130,11 @@ public final class PoliceData extends SavedData {
         data.jailAreaMaxX=tag.getInt("JailAreaMaxX"); data.jailAreaMaxY=tag.getInt("JailAreaMaxY"); data.jailAreaMaxZ=tag.getInt("JailAreaMaxZ");
         data.yardConfigured = tag.getBoolean("YardConfigured");
         data.yardOpen = tag.getBoolean("YardOpen");
+        data.mainEntranceConfigured = tag.getBoolean("MainEntranceConfigured");
+        data.mainEntranceDimension = tag.getString("MainEntranceDimension");
+        data.mainEntranceX = tag.getInt("MainEntranceX");
+        data.mainEntranceY = tag.getInt("MainEntranceY");
+        data.mainEntranceZ = tag.getInt("MainEntranceZ");
         data.yardDimension = tag.getString("YardDimension");
         data.yardMinX=tag.getInt("YardMinX"); data.yardMinY=tag.getInt("YardMinY"); data.yardMinZ=tag.getInt("YardMinZ");
         data.yardMaxX=tag.getInt("YardMaxX"); data.yardMaxY=tag.getInt("YardMaxY"); data.yardMaxZ=tag.getInt("YardMaxZ");
@@ -227,6 +236,11 @@ public final class PoliceData extends SavedData {
         tag.putInt("JailAreaMinX",jailAreaMinX); tag.putInt("JailAreaMinY",jailAreaMinY); tag.putInt("JailAreaMinZ",jailAreaMinZ);
         tag.putInt("JailAreaMaxX",jailAreaMaxX); tag.putInt("JailAreaMaxY",jailAreaMaxY); tag.putInt("JailAreaMaxZ",jailAreaMaxZ);
         tag.putBoolean("YardConfigured", yardConfigured); tag.putBoolean("YardOpen", yardOpen);
+        tag.putBoolean("MainEntranceConfigured", mainEntranceConfigured);
+        tag.putString("MainEntranceDimension", mainEntranceDimension);
+        tag.putInt("MainEntranceX", mainEntranceX);
+        tag.putInt("MainEntranceY", mainEntranceY);
+        tag.putInt("MainEntranceZ", mainEntranceZ);
         tag.putString("YardDimension", yardDimension);
         tag.putInt("YardMinX",yardMinX); tag.putInt("YardMinY",yardMinY); tag.putInt("YardMinZ",yardMinZ);
         tag.putInt("YardMaxX",yardMaxX); tag.putInt("YardMaxY",yardMaxY); tag.putInt("YardMaxZ",yardMaxZ);
@@ -464,6 +478,29 @@ public final class PoliceData extends SavedData {
         setDirty();
     }
     public boolean isYardConfigured() { return yardConfigured; }
+
+    public boolean setMainEntranceDoor(ServerPlayer player) {
+        net.minecraft.world.phys.HitResult hit = player.pick(6.0D, 0.0F, false);
+        if (!(hit instanceof net.minecraft.world.phys.BlockHitResult blockHit)) return false;
+        net.minecraft.core.BlockPos pos = blockHit.getBlockPos();
+        net.minecraft.world.level.block.state.BlockState state = player.level().getBlockState(pos);
+        if (!(state.getBlock() instanceof net.minecraft.world.level.block.DoorBlock)) return false;
+        if (state.getValue(net.minecraft.world.level.block.DoorBlock.HALF)
+            == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER) pos = pos.below();
+        mainEntranceDimension = player.level().dimension().location().toString();
+        mainEntranceX = pos.getX(); mainEntranceY = pos.getY(); mainEntranceZ = pos.getZ();
+        mainEntranceConfigured = true;
+        setDirty();
+        return true;
+    }
+
+    public boolean isMainEntranceDoor(ResourceKey<Level> dimension, net.minecraft.core.BlockPos pos) {
+        return mainEntranceConfigured
+            && mainEntranceDimension.equals(dimension.location().toString())
+            && mainEntranceX == pos.getX() && mainEntranceZ == pos.getZ()
+            && (pos.getY() == mainEntranceY || pos.getY() == mainEntranceY + 1);
+    }
+
     public boolean isInsideYard(ServerPlayer player) {
         return yardConfigured && player.level().dimension().location().toString().equals(yardDimension)
             && player.getX() >= yardMinX && player.getX() <= yardMaxX+1
@@ -522,6 +559,15 @@ public final class PoliceData extends SavedData {
             entry.actor() + (entry.details().isBlank() ? "" : " | " + entry.details());
     }
 
+    private void playMainEntranceSiren(ServerPlayer prisoner) {
+        for (ServerPlayer online : prisoner.getServer().getPlayerList().getPlayers()) {
+            if (online.level() == prisoner.level() && online.distanceToSqr(prisoner) <= 250.0D * 250.0D) {
+                online.playSound(ModSounds.DANGER_SIREN.get(),
+                    net.minecraft.sounds.SoundSource.MASTER, 1.0F, 1.0F);
+            }
+        }
+    }
+
     public void triggerAlarm(ServerPlayer prisoner, String type) {
         String key = prisoner.getUUID() + ":" + type;
         if (!activeAlarms.add(key)) return;
@@ -531,6 +577,11 @@ public final class PoliceData extends SavedData {
         alarmHistory.add(0, java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm:ss")) + " - " + message);
         while (alarmHistory.size() > 50) alarmHistory.remove(alarmHistory.size() - 1);
         setDirty();
+        if ("Rømningsforsøk ved hovedinngangen".equals(type)) {
+            playMainEntranceSiren(prisoner);
+            pendingMainEntranceSirenRepeats.put(prisoner.getUUID(),
+                prisoner.serverLevel().getGameTime() + 125L);
+        }
         Component alert = Component.literal("§c§l" + message);
         for (ServerPlayer online : prisoner.getServer().getPlayerList().getPlayers()) {
             if (online.hasPermissions(2) || ranks.containsKey(online.getUUID())) online.sendSystemMessage(alert);
@@ -577,6 +628,11 @@ public final class PoliceData extends SavedData {
     public boolean isJailed(UUID id) { return prisoners.containsKey(id); }
 
     public void tickPrisoner(ServerPlayer player) {
+        Long repeatAt = pendingMainEntranceSirenRepeats.get(player.getUUID());
+        if (repeatAt != null && player.serverLevel().getGameTime() >= repeatAt) {
+            pendingMainEntranceSirenRepeats.remove(player.getUUID());
+            playMainEntranceSiren(player);
+        }
         Prisoner prisoner = prisoners.get(player.getUUID());
         if (prisoner == null) return;
         if (prisoner.remainingMillis() <= 0) {
