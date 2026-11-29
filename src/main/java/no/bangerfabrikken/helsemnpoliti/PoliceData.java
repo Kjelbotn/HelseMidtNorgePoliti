@@ -124,6 +124,11 @@ public final class PoliceData extends SavedData {
         data.jailAreaDimension = tag.getString("JailAreaDimension");
         data.jailAreaMinX=tag.getInt("JailAreaMinX"); data.jailAreaMinY=tag.getInt("JailAreaMinY"); data.jailAreaMinZ=tag.getInt("JailAreaMinZ");
         data.jailAreaMaxX=tag.getInt("JailAreaMaxX"); data.jailAreaMaxY=tag.getInt("JailAreaMaxY"); data.jailAreaMaxZ=tag.getInt("JailAreaMaxZ");
+        data.yardConfigured = tag.getBoolean("YardConfigured");
+        data.yardOpen = tag.getBoolean("YardOpen");
+        data.yardDimension = tag.getString("YardDimension");
+        data.yardMinX=tag.getInt("YardMinX"); data.yardMinY=tag.getInt("YardMinY"); data.yardMinZ=tag.getInt("YardMinZ");
+        data.yardMaxX=tag.getInt("YardMaxX"); data.yardMaxY=tag.getInt("YardMaxY"); data.yardMaxZ=tag.getInt("YardMaxZ");
         data.nightLockdown = tag.getBoolean("NightLockdown");
         data.policeBaseConfigured = tag.getBoolean("PoliceBaseConfigured");
         data.policeBaseDimension = tag.getString("PoliceBaseDimension");
@@ -215,6 +220,10 @@ public final class PoliceData extends SavedData {
         tag.putBoolean("JailAreaConfigured",jailAreaConfigured); tag.putString("JailAreaDimension",jailAreaDimension);
         tag.putInt("JailAreaMinX",jailAreaMinX); tag.putInt("JailAreaMinY",jailAreaMinY); tag.putInt("JailAreaMinZ",jailAreaMinZ);
         tag.putInt("JailAreaMaxX",jailAreaMaxX); tag.putInt("JailAreaMaxY",jailAreaMaxY); tag.putInt("JailAreaMaxZ",jailAreaMaxZ);
+        tag.putBoolean("YardConfigured", yardConfigured); tag.putBoolean("YardOpen", yardOpen);
+        tag.putString("YardDimension", yardDimension);
+        tag.putInt("YardMinX",yardMinX); tag.putInt("YardMinY",yardMinY); tag.putInt("YardMinZ",yardMinZ);
+        tag.putInt("YardMaxX",yardMaxX); tag.putInt("YardMaxY",yardMaxY); tag.putInt("YardMaxZ",yardMaxZ);
         tag.putBoolean("NightLockdown",nightLockdown);
         tag.putBoolean("PoliceBaseConfigured", policeBaseConfigured);
         tag.putString("PoliceBaseDimension", policeBaseDimension);
