@@ -467,12 +467,11 @@ public final class PoliceEvents {
                 }))
                 .then(Commands.literal("close").requires(source -> PoliceData.get(source.getServer()).isPolice(source)).executes(context -> {
                     PoliceData data=PoliceData.get(context.getSource().getServer());
-                    if(!data.setYardOpen(false)) { context.getSource().sendFailure(Component.literal("Luftehagen er ikke konfigurert.")); return 0; }
+                    if(!data.isYardConfigured()) { context.getSource().sendFailure(Component.literal("Luftehagen er ikke konfigurert.")); return 0; }
                     for(ServerPlayer online:context.getSource().getServer().getPlayerList().getPlayers()) {
-                        if(data.isJailed(online.getUUID()) && data.isInsideJailArea(online)) {
-                            // Individual timers are cleared when the yard closes; inmates are returned by the next prison tick if outside their cell.
-                        }
+                        if(data.isJailed(online.getUUID()) && data.isInsideYard(online)) data.returnToCell(online);
                     }
+                    data.setYardOpen(false);
                     context.getSource().sendSuccess(() -> Component.literal("§eLuftehagen er stengt."),true);
                     return Command.SINGLE_SUCCESS;
                 })))
