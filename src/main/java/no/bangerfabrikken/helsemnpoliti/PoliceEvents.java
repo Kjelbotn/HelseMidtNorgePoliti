@@ -427,6 +427,60 @@ public final class PoliceEvents {
                     context.getSource().sendSuccess(() -> Component.literal(prisoner.map(p -> target.getGameProfile().getName() + " er fengslet. Gjenstående: " + p.remaining() + " min. Grunn: " + p.reason()).orElse(target.getGameProfile().getName() + " sitter ikke i fengsel.")), false);
                     return Command.SINGLE_SUCCESS;
                 })));
+
+        dispatcher.register(Commands.literal("j")
+            .then(Commands.literal("list")
+                .requires(source -> PoliceData.get(source.getServer()).isPolice(source))
+                .executes(context -> {
+                    var prisoners = PoliceData.get(context.getSource().getServer()).listPrisoners();
+                    if (prisoners.isEmpty()) context.getSource().sendSuccess(() -> Component.literal("Ingen innsatte."), false);
+                    prisoners.forEach(p -> context.getSource().sendSuccess(() -> Component.literal("§c" + p.name() + " §7- " + p.remaining() + " min igjen (§f" + p.reason() + "§7)"), false));
+                    return prisoners.size();
+                }))
+            .then(Commands.literal("check")
+                .requires(source -> PoliceData.get(source.getServer()).isPolice(source))
+                .then(Commands.argument("spiller", EntityArgument.player())
+                    .executes(context -> {
+                        ServerPlayer target=EntityArgument.getPlayer(context,"spiller");
+                        var prisoner=PoliceData.get(context.getSource().getServer()).getPrisoner(target.getUUID());
+                        context.getSource().sendSuccess(() -> Component.literal(prisoner.map(p -> target.getGameProfile().getName()+" er fengslet. Gjenstående: "+p.remaining()+" min. Grunn: "+p.reason()).orElse(target.getGameProfile().getName()+" sitter ikke i fengsel.")),false);
+                        return Command.SINGLE_SUCCESS;
+                    })))
+            .then(Commands.literal("yard")
+                .then(Commands.literal("pos1").requires(source -> source.hasPermission(4)).executes(context -> {
+                    ServerPlayer player=context.getSource().getPlayerOrException();
+                    PoliceData.get(context.getSource().getServer()).setYardCorner(player,true);
+                    context.getSource().sendSuccess(() -> Component.literal("§aFørste hjørne av luftehagen er lagret."),true);
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("pos2").requires(source -> source.hasPermission(4)).executes(context -> {
+                    ServerPlayer player=context.getSource().getPlayerOrException();
+                    PoliceData.get(context.getSource().getServer()).setYardCorner(player,false);
+                    context.getSource().sendSuccess(() -> Component.literal("§aAndre hjørne av luftehagen er lagret."),true);
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("open").requires(source -> PoliceData.get(source.getServer()).isPolice(source)).executes(context -> {
+                    PoliceData data=PoliceData.get(context.getSource().getServer());
+                    if(!data.setYardOpen(true)) { context.getSource().sendFailure(Component.literal("Luftehagen er ikke konfigurert. Bruk /j yard pos1 og /j yard pos2.")); return 0; }
+                    context.getSource().sendSuccess(() -> Component.literal("§aLuftehagen er åpnet. Innsatte kan gå dit på egen hånd."),true);
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("close").requires(source -> PoliceData.get(source.getServer()).isPolice(source)).executes(context -> {
+                    PoliceData data=PoliceData.get(context.getSource().getServer());
+                    if(!data.setYardOpen(false)) { context.getSource().sendFailure(Component.literal("Luftehagen er ikke konfigurert.")); return 0; }
+                    for(ServerPlayer online:context.getSource().getServer().getPlayerList().getPlayers()) {
+                        if(data.isJailed(online.getUUID()) && data.isInsideJailArea(online)) {
+                            // Individual timers are cleared when the yard closes; inmates are returned by the next prison tick if outside their cell.
+                        }
+                    }
+                    context.getSource().sendSuccess(() -> Component.literal("§eLuftehagen er stengt."),true);
+                    return Command.SINGLE_SUCCESS;
+                })))
+            .executes(context -> {
+                context.getSource().sendSuccess(() -> Component.literal("§9/j list §7- innsatte | §9/j check <spiller> §7- fengselsstatus"),false);
+                context.getSource().sendSuccess(() -> Component.literal("§9/j yard pos1|pos2 §7- konfigurer luftehage | §9/j yard open|close §7- styr lufting"),false);
+                return Command.SINGLE_SUCCESS;
+            }));
         dispatcher.register(Commands.literal("politi")
             .then(Commands.literal("logg")
                 .requires(source -> PoliceData.get(source.getServer()).isPolice(source))
