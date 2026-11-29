@@ -746,6 +746,8 @@ public final class PoliceEvents {
         if (!(event.getParseResults().getContext().getSource().getEntity() instanceof ServerPlayer player)) return;
         PoliceData data = PoliceData.get(player.getServer());
         if (!data.isJailed(player.getUUID())) return;
+        String commandLine = event.getParseResults().getReader().getString();
+        if (commandLine.equals("j") || commandLine.startsWith("j ")) return;
         event.setCanceled(true);
         player.sendSystemMessage(Component.literal("§c" + data.remainingTimeMessage(player.getUUID())));
     }
