@@ -562,7 +562,7 @@ public final class PoliceData extends SavedData {
     private void playMainEntranceSiren(ServerPlayer prisoner) {
         for (ServerPlayer online : prisoner.getServer().getPlayerList().getPlayers()) {
             if (online.level() == prisoner.level() && online.distanceToSqr(prisoner) <= 250.0D * 250.0D) {
-                online.playSound(ModSounds.DANGER_SIREN.get(), 1.0F, 1.0F);
+                online.playNotifySound(ModSounds.DANGER_SIREN.get(), net.minecraft.sounds.SoundSource.MASTER, 1.0F, 1.0F);
             }
         }
     }
