@@ -632,6 +632,7 @@ public final class PoliceData extends SavedData {
         if (repeatAt != null && player.serverLevel().getGameTime() >= repeatAt) {
             pendingMainEntranceSirenRepeats.remove(player.getUUID());
             playMainEntranceSiren(player);
+            clearAlarm(player, "Rømningsforsøk ved hovedinngangen");
         }
         Prisoner prisoner = prisoners.get(player.getUUID());
         if (prisoner == null) return;
