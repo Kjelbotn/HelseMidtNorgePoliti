@@ -139,6 +139,12 @@ public final class PoliceData extends SavedData {
         data.policeBasePitch = tag.getFloat("PoliceBasePitch");
         ListTag alarms = tag.getList("AlarmHistory", 8);
         for (int i = 0; i < alarms.size(); i++) data.alarmHistory.add(alarms.getString(i));
+        ListTag yardVisits = tag.getList("YardVisits", 10);
+        for (int i=0;i<yardVisits.size();i++) {
+            CompoundTag entry=yardVisits.getCompound(i);
+            try { data.yardVisitEnds.put(UUID.fromString(entry.getString("UUID")),entry.getLong("EndsAt")); }
+            catch (RuntimeException ignored) {}
+        }
         ListTag logList = tag.getList("PoliceLog", 10);
         for (int i = 0; i < logList.size(); i++) {
             CompoundTag entry = logList.getCompound(i);
@@ -247,6 +253,14 @@ public final class PoliceData extends SavedData {
             logList.add(entry);
         }
         tag.put("PoliceLog", logList);
+        ListTag yardVisits = new ListTag();
+        yardVisitEnds.forEach((uuid,endsAt) -> {
+            CompoundTag entry=new CompoundTag();
+            entry.putString("UUID",uuid.toString());
+            entry.putLong("EndsAt",endsAt);
+            yardVisits.add(entry);
+        });
+        tag.put("YardVisits",yardVisits);
         ListTag cellList=new ListTag();
         cells.forEach((id,c)->{
             CompoundTag entry=new CompoundTag(); entry.putInt("Id",id); entry.putString("Dimension",c.dimension);
@@ -464,20 +478,20 @@ public final class PoliceData extends SavedData {
     }
     private void tickYardVisit(ServerPlayer player) {
         UUID id=player.getUUID();
-        if (!yardOpen || !isInsideYard(player)) {
-            yardVisitEnds.remove(id);
+        if (!yardOpen) {
+            if (yardVisitEnds.remove(id)!=null) setDirty();
             return;
         }
         long now=System.currentTimeMillis();
         Long ends=yardVisitEnds.get(id);
-        if (ends==null) {
+        if (ends==null && isInsideYard(player)) {
             ends=now+120_000L;
             yardVisitEnds.put(id,ends);
             setDirty();
             player.sendSystemMessage(Component.literal("§aDu har fått 2 minutter i luftehagen."));
         }
         long remaining=Math.max(0L,ends-now);
-        player.displayClientMessage(Component.literal(String.format(java.util.Locale.ROOT,
+        if (isInsideYard(player)) player.displayClientMessage(Component.literal(String.format(java.util.Locale.ROOT,
             "§aLuftetid igjen: §f%02d:%02d",remaining/60_000L,(remaining/1_000L)%60L)),true);
         if (remaining<=0L) {
             yardVisitEnds.remove(id);
