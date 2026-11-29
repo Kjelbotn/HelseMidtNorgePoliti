@@ -446,6 +446,9 @@ public final class PoliceEvents {
                         context.getSource().sendSuccess(() -> Component.literal(prisoner.map(p -> target.getGameProfile().getName()+" er fengslet. Gjenstående: "+p.remaining()+" min. Grunn: "+p.reason()).orElse(target.getGameProfile().getName()+" sitter ikke i fengsel.")),false);
                         return Command.SINGLE_SUCCESS;
                     })))
+            .then(Commands.literal("cell").redirect(dispatcher.getRoot().getChild("jailcell")))
+            .then(Commands.literal("area").redirect(dispatcher.getRoot().getChild("jailarea")))
+            .then(Commands.literal("set").redirect(dispatcher.getRoot().getChild("jailset")))
             .then(Commands.literal("yard")
                 .then(Commands.literal("pos1").requires(source -> source.hasPermission(4)).executes(context -> {
                     ServerPlayer player=context.getSource().getPlayerOrException();
