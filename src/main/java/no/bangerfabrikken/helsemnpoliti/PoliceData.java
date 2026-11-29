@@ -471,12 +471,14 @@ public final class PoliceData extends SavedData {
         setDirty();
         return true;
     }
-    private boolean isInsideYard(ServerPlayer player) {
+    public boolean isInsideYard(ServerPlayer player) {
         return yardConfigured && player.level().dimension().location().toString().equals(yardDimension)
             && player.getX() >= yardMinX && player.getX() <= yardMaxX+1
             && player.getY() >= yardMinY && player.getY() <= yardMaxY+1
             && player.getZ() >= yardMinZ && player.getZ() <= yardMaxZ+1;
     }
+    public void returnToCell(ServerPlayer player) { teleportToCell(player); }
+
     private void tickYardVisit(ServerPlayer player) {
         UUID id=player.getUUID();
         if (!yardOpen) {
