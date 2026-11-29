@@ -36,6 +36,11 @@ public final class PoliceData extends SavedData {
     private String jailAreaDimension = "";
     private int jailAreaMinX, jailAreaMinY, jailAreaMinZ, jailAreaMaxX, jailAreaMaxY, jailAreaMaxZ;
     private boolean jailAreaConfigured;
+    private String yardDimension = "";
+    private int yardMinX, yardMinY, yardMinZ, yardMaxX, yardMaxY, yardMaxZ;
+    private boolean yardConfigured;
+    private boolean yardOpen;
+    private final Map<UUID, Long> yardVisitEnds = new HashMap<>();
     private boolean nightLockdown;
     private boolean policeBaseConfigured;
     private String policeBaseDimension = "";
