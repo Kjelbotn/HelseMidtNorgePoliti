@@ -725,13 +725,15 @@ public final class PoliceEvents {
         PoliceData data = PoliceData.get(player.getServer());
         if (!data.isJailed(player.getUUID())) return;
         var block = event.getLevel().getBlockState(event.getPos()).getBlock();
+        // Check the configured entrance before vanilla door type checks so modded
+        // doors such as Ad Astra's Iron Sliding Door are handled too.
+        if (data.isMainEntranceDoor(player.level().dimension(), event.getPos())) {
+            event.setCanceled(true);
+            data.triggerAlarm(player, "Rømningsforsøk ved hovedinngangen");
+            player.displayClientMessage(Component.literal("§cRømningsforsøk registrert! Fengselsalarmen er utløst."), true);
+            return;
+        }
         if (block instanceof DoorBlock) {
-            if (data.isMainEntranceDoor(player.level().dimension(), event.getPos())) {
-                event.setCanceled(true);
-                data.triggerAlarm(player, "Rømningsforsøk ved hovedinngangen");
-                player.displayClientMessage(Component.literal("§cRømningsforsøk registrert! Fengselsalarmen er utløst."), true);
-                return;
-            }
             if (data.isConfiguredCellDoor(player.level().dimension(), event.getPos())) {
                 if (!data.canUseCellDoor(player.getUUID(), player.level().dimension(), event.getPos())) {
                     event.setCanceled(true);
