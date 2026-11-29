@@ -433,6 +433,60 @@ public final class PoliceData extends SavedData {
     }
     public boolean isNightLockdown() { return nightLockdown; }
 
+    public void setYardCorner(ServerPlayer player, boolean first) {
+        int x=player.blockPosition().getX(), y=player.blockPosition().getY(), z=player.blockPosition().getZ();
+        if (first || !yardConfigured) {
+            yardMinX=yardMaxX=x; yardMinY=yardMaxY=y; yardMinZ=yardMaxZ=z;
+            yardDimension=player.level().dimension().location().toString();
+            yardConfigured=true;
+        } else {
+            if (!player.level().dimension().location().toString().equals(yardDimension)) return;
+            yardMaxX=x; yardMaxY=y; yardMaxZ=z;
+        }
+        int ax=yardMinX,bx=yardMaxX,ay=yardMinY,by=yardMaxY,az=yardMinZ,bz=yardMaxZ;
+        yardMinX=Math.min(ax,bx); yardMaxX=Math.max(ax,bx);
+        yardMinY=Math.min(ay,by); yardMaxY=Math.max(ay,by);
+        yardMinZ=Math.min(az,bz); yardMaxZ=Math.max(az,bz);
+        setDirty();
+    }
+    public boolean isYardConfigured() { return yardConfigured; }
+    public boolean setYardOpen(boolean open) {
+        if (!yardConfigured) return false;
+        yardOpen=open;
+        setDirty();
+        return true;
+    }
+    private boolean isInsideYard(ServerPlayer player) {
+        return yardConfigured && player.level().dimension().location().toString().equals(yardDimension)
+            && player.getX() >= yardMinX && player.getX() <= yardMaxX+1
+            && player.getY() >= yardMinY && player.getY() <= yardMaxY+1
+            && player.getZ() >= yardMinZ && player.getZ() <= yardMaxZ+1;
+    }
+    private void tickYardVisit(ServerPlayer player) {
+        UUID id=player.getUUID();
+        if (!yardOpen || !isInsideYard(player)) {
+            yardVisitEnds.remove(id);
+            return;
+        }
+        long now=System.currentTimeMillis();
+        Long ends=yardVisitEnds.get(id);
+        if (ends==null) {
+            ends=now+120_000L;
+            yardVisitEnds.put(id,ends);
+            setDirty();
+            player.sendSystemMessage(Component.literal("§aDu har fått 2 minutter i luftehagen."));
+        }
+        long remaining=Math.max(0L,ends-now);
+        player.displayClientMessage(Component.literal(String.format(java.util.Locale.ROOT,
+            "§aLuftetid igjen: §f%02d:%02d",remaining/60_000L,(remaining/1_000L)%60L)),true);
+        if (remaining<=0L) {
+            yardVisitEnds.remove(id);
+            setDirty();
+            teleportToCell(player);
+            player.sendSystemMessage(Component.literal("§eLuftetiden er over. Du er sendt tilbake til cellen din."));
+        }
+    }
+
     public void logAction(String action, UUID targetId, String targetName, String actor, String details) {
         policeLog.add(0, new PoliceLogEntry(System.currentTimeMillis(), action,
             targetId, targetName == null ? "" : targetName, actor == null ? "System" : actor,
@@ -524,6 +578,7 @@ public final class PoliceData extends SavedData {
             player.displayClientMessage(countdownComponent(prisoner), true);
         }
         updateDayNightSchedule(player.getServer());
+        tickYardVisit(player);
         int cellId = getCellId(player.getUUID());
         JailCell cell = cells.get(cellId);
         boolean outsideCellAtNight = nightLockdown && cell != null && cell.areaConfigured
