@@ -593,6 +593,8 @@ public final class PoliceData extends SavedData {
     public List<String> getAlarmHistory() { return List.copyOf(alarmHistory); }
 
     public void testAlarm(ServerPlayer sender) {
+        // Play the same siren used by a real main-entrance escape alarm.
+        playMainEntranceSiren(sender);
         Component alert = Component.literal("§c§l[HMN ALARM] Alarmtest utført av " + sender.getGameProfile().getName());
         for (ServerPlayer online : sender.getServer().getPlayerList().getPlayers()) {
             if (online.hasPermissions(2) || ranks.containsKey(online.getUUID())) online.sendSystemMessage(alert);
