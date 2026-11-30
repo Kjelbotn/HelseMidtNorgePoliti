@@ -568,8 +568,15 @@ public final class PoliceData extends SavedData {
     }
 
     public List<PoliceLogEntry> getArrestHistory(UUID targetId) {
-        return policeLog.stream().filter(entry -> targetId != null && targetId.equals(entry.targetId())
-            && (entry.action().equals("Arrestasjon") || entry.action().equals("Løslatelse"))).limit(20).toList();
+        // policeLog is newest-first. Keep only the five most recent arrests,
+        // then reverse them so the oldest of those five appears first in chat.
+        List<PoliceLogEntry> recentArrests = policeLog.stream()
+            .filter(entry -> targetId != null && targetId.equals(entry.targetId())
+                && entry.action().equals("Arrestasjon"))
+            .limit(5)
+            .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+        Collections.reverse(recentArrests);
+        return List.copyOf(recentArrests);
     }
 
     public static String formatLogEntry(PoliceLogEntry entry) {
