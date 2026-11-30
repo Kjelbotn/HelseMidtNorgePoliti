@@ -395,6 +395,22 @@ public final class PoliceData extends SavedData {
         Prisoner p = prisoners.get(player);
         return p == null ? 0 : p.cellId();
     }
+
+    /**
+     * Escape tunnels may only be started through the stone floor inside the
+     * prisoner's own cell. Cell walls, furniture, and all blocks outside the
+     * cell footprint remain protected. Once below the floor, the tunnel can
+     * continue downward without a lower Y limit.
+     */
+    public boolean canPrisonerDigAt(UUID playerId, ResourceKey<Level> dimension, net.minecraft.core.BlockPos pos) {
+        JailCell cell = cells.get(getCellId(playerId));
+        if (cell == null || !cell.areaConfigured
+            || !cell.dimension.equals(dimension.location().toString())) return false;
+
+        boolean insideCellFootprint = pos.getX() > cell.minX && pos.getX() < cell.maxX
+            && pos.getZ() > cell.minZ && pos.getZ() < cell.maxZ;
+        return insideCellFootprint && pos.getY() <= cell.minY;
+    }
     public boolean assignCell(ServerPlayer player, int id) {
         Prisoner p = prisoners.get(player.getUUID());
         if (p == null || !isCellConfigured(id) || (isCellOccupied(id) && p.cellId() != id)) return false;
