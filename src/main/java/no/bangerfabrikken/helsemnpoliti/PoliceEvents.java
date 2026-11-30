@@ -674,8 +674,11 @@ public final class PoliceEvents {
         if (!data.isJailed(player.getUUID())) return;
 
         var state = event.getState();
-        boolean stoneBlock = state.is(BlockTags.BASE_STONE_OVERWORLD)
+        boolean diggableGround = state.is(BlockTags.BASE_STONE_OVERWORLD)
             || state.is(BlockTags.STONE_BRICKS)
+            || state.is(BlockTags.DIRT)
+            || state.is(Blocks.GRASS_BLOCK)
+            || state.is(Blocks.MYCELIUM)
             || state.is(Blocks.COBBLESTONE)
             || state.is(Blocks.MOSSY_COBBLESTONE)
             || state.is(Blocks.COBBLED_DEEPSLATE)
@@ -683,9 +686,9 @@ public final class PoliceEvents {
             || state.is(Blocks.BASALT)
             || state.is(Blocks.POLISHED_BASALT);
 
-        if (!stoneBlock || !data.canPrisonerDigAt(player.getUUID(), player.level().dimension(), event.getPos())) {
+        if (!diggableGround || !data.canPrisonerDigAt(player.getUUID(), player.level().dimension(), event.getPos())) {
             event.setCanceled(true);
-            player.displayClientMessage(Component.literal("§cDu kan bare grave i steinblokkene under gulvet i din egen celle."), true);
+            player.displayClientMessage(Component.literal("§cDu kan bare grave i stein- og jordblokker under gulvet i din egen celle."), true);
         }
     }
 
