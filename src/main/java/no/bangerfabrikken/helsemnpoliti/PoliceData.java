@@ -589,13 +589,10 @@ public final class PoliceData extends SavedData {
     }
 
     private void playMainEntranceSiren(ServerPlayer prisoner) {
-        for (ServerPlayer online : prisoner.getServer().getPlayerList().getPlayers()) {
-            if (online.level() == prisoner.level() && online.distanceToSqr(prisoner) <= 250.0D * 250.0D) {
-                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(online,
-                    new no.bangerfabrikken.helsemnpoliti.network.AlarmSoundPayload(
-                        ModSounds.DANGER_SIREN.get().getLocation()));
-            }
-        }
+        // Play from the server so every nearby client receives the registered sound
+        // through Minecraft's normal sound system and the RECORDS volume category.
+        prisoner.serverLevel().playSound(null, prisoner.getX(), prisoner.getY(), prisoner.getZ(),
+            ModSounds.DANGER_SIREN.get(), net.minecraft.sounds.SoundSource.RECORDS, 1.0F, 1.0F);
     }
 
     public void triggerAlarm(ServerPlayer prisoner, String type) {
