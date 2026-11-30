@@ -674,7 +674,13 @@ public final class PoliceEvents {
         if (!data.isJailed(player.getUUID())) return;
 
         var state = event.getState();
-        boolean diggableGround = state.is(BlockTags.BASE_STONE_OVERWORLD)
+        // Chipped's Tiny Lodestone Bricks are used as the prison floor,
+        // so explicitly allow that modded block as a diggable tunnel material.
+        boolean tinyLodestoneBricks = net.minecraft.core.registries.BuiltInRegistries.BLOCK
+            .getKey(state.getBlock()).equals(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("chipped", "tiny_lodestone_bricks"));
+        boolean diggableGround = tinyLodestoneBricks
+            || state.is(BlockTags.BASE_STONE_OVERWORLD)
             || state.is(BlockTags.STONE_BRICKS)
             || state.is(BlockTags.DIRT)
             || state.is(Blocks.GRASS_BLOCK)
