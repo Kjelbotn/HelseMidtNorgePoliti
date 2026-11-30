@@ -670,8 +670,9 @@ public final class PoliceEvents {
             || state.is(net.minecraft.tags.BlockTags.BASE_STONE_NETHER)
             || state.is(net.minecraft.tags.BlockTags.DIRT)
             || state.is(net.minecraft.tags.BlockTags.SAND)
-            || state.is(net.minecraft.tags.BlockTags.GRAVEL)
-            || state.is(net.minecraft.tags.BlockTags.CLAY)
+            || state.is(net.minecraft.world.level.block.Blocks.GRAVEL)
+            || state.is(net.minecraft.world.level.block.Blocks.SUSPICIOUS_GRAVEL)
+            || state.is(net.minecraft.world.level.block.Blocks.CLAY)
             || state.is(net.minecraft.tags.BlockTags.LOGS)
             || state.is(net.minecraft.tags.BlockTags.LEAVES)
             || state.is(net.minecraft.tags.BlockTags.SNOW)
@@ -684,7 +685,7 @@ public final class PoliceEvents {
             || state.is(net.minecraft.tags.BlockTags.LAPIS_ORES)
             || state.is(net.minecraft.tags.BlockTags.DIAMOND_ORES)
             || state.is(net.minecraft.tags.BlockTags.EMERALD_ORES)
-            || state.is(net.minecraft.tags.BlockTags.QUARTZ_ORES);
+            || state.is(net.minecraft.world.level.block.Blocks.NETHER_QUARTZ_ORE);
     }
 
     @SubscribeEvent
