@@ -516,6 +516,13 @@ public final class PoliceData extends SavedData {
             && (pos.getY() == mainEntranceY || pos.getY() == mainEntranceY + 1);
     }
 
+    private boolean isNearMainEntrance(ServerPlayer player, double radius) {
+        return mainEntranceConfigured
+            && mainEntranceDimension.equals(player.level().dimension().location().toString())
+            && player.distanceToSqr(mainEntranceX + 0.5D, mainEntranceY + 0.5D, mainEntranceZ + 0.5D)
+                <= radius * radius;
+    }
+
     public boolean isInsideYard(ServerPlayer player) {
         return yardConfigured && player.level().dimension().location().toString().equals(yardDimension)
             && player.getX() >= yardMinX && player.getX() <= yardMaxX+1
@@ -698,6 +705,16 @@ public final class PoliceData extends SavedData {
         } else clearAlarm(player, "Rømningsforsøk fra celle under nattinnlåsing");
 
         if (jailAreaConfigured && !isInsideJailArea(player)) {
+            // The main entrance is a secured boundary, not an escape route.
+            // Catch the prisoner just outside the configured jail area if they
+            // crossed near the entrance, trigger the siren, and return them to
+            // their assigned cell instead of registering a successful escape.
+            if (isNearMainEntrance(player, 8.0D)) {
+                triggerAlarm(player, "Rømningsforsøk ved hovedinngangen");
+                teleportToCell(player);
+                player.sendSystemMessage(Component.literal("§cHovedinngangen er låst. Rømningsforsøket er registrert."));
+                return;
+            }
             registerSuccessfulEscape(player);
             return;
         }
