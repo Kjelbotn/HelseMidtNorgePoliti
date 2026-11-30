@@ -617,7 +617,9 @@ public final class PoliceData extends SavedData {
         UUID id = prisoner.getUUID();
         pendingMainEntranceSirenRepeats.remove(id);
         yardVisitEnds.remove(id);
-        savedInventories.remove(id);
+        // A successful escape ends the prison sentence, so return the exact
+        // inventory snapshot captured at arrest, including armor and offhand.
+        restoreSavedInventory(prisoner);
         activeAlarms.removeIf(key -> key.startsWith(id + ":"));
         setDirty();
         logAction("Rømning", id, escaped.name(), "System", "Gravde seg ut av fengselet");
@@ -857,6 +859,25 @@ public final class PoliceData extends SavedData {
         enforce(player);
     }
 
+    private void restoreSavedInventory(ServerPlayer player) {
+        ListTag inventorySnapshot = savedInventories.remove(player.getUUID());
+        if (inventorySnapshot == null) return;
+
+        var inventory = player.getInventory();
+        inventory.clearContent();
+        for (int i = 0; i < inventorySnapshot.size(); i++) {
+            CompoundTag itemEntry = inventorySnapshot.getCompound(i);
+            int slot = itemEntry.getInt("Slot");
+            if (slot < 0 || slot >= inventory.getContainerSize()) continue;
+            ItemStack.parse(player.registryAccess(), itemEntry.getCompound("Stack"))
+                .ifPresent(stack -> inventory.setItem(slot, stack));
+        }
+        inventory.setChanged();
+        player.containerMenu.setCarried(ItemStack.EMPTY);
+        player.inventoryMenu.broadcastChanges();
+        player.containerMenu.broadcastChanges();
+    }
+
     private void releasePlayer(ServerPlayer player, Prisoner prisoner, String message) {
         prisoners.remove(player.getUUID());
         logAction("Løslatelse", player.getUUID(), prisoner.name(), "System/Politi", prisoner.reason());
@@ -873,22 +894,7 @@ public final class PoliceData extends SavedData {
         }
 
         // Restore the exact inventory snapshot once the player is released.
-        ListTag inventorySnapshot = savedInventories.remove(player.getUUID());
-        if (inventorySnapshot != null) {
-            var inventory = player.getInventory();
-            inventory.clearContent();
-            for (int i = 0; i < inventorySnapshot.size(); i++) {
-                CompoundTag itemEntry = inventorySnapshot.getCompound(i);
-                int slot = itemEntry.getInt("Slot");
-                if (slot < 0 || slot >= inventory.getContainerSize()) continue;
-                ItemStack.parse(player.registryAccess(), itemEntry.getCompound("Stack"))
-                    .ifPresent(stack -> inventory.setItem(slot, stack));
-            }
-            inventory.setChanged();
-            player.containerMenu.setCarried(ItemStack.EMPTY);
-            player.inventoryMenu.broadcastChanges();
-            player.containerMenu.broadcastChanges();
-        }
+        restoreSavedInventory(player);
         setDirty();
 
         player.displayClientMessage(Component.empty(), true);
