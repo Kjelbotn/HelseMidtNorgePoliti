@@ -2,7 +2,7 @@
   "danger_siren_alarm": {
     "sounds": [
       {
-        "name": "helsemnpoliti:danger-siren-alarm_BfknMds",
+        "name": "helsemnpoliti:danger-siren-alarm_bfknmds",
         "stream": true
       }
     ]
