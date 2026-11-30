@@ -1,6 +1,6 @@
 package no.bangerfabrikken.helsemnpoliti.network;
 
-import net.minecraft.network.codec.ByteBufCodecs;
+import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -10,7 +10,7 @@ public record AlarmSoundPayload(ResourceLocation soundId) implements CustomPacke
     public static final Type<AlarmSoundPayload> TYPE = new Type<>(
         ResourceLocation.fromNamespaceAndPath("helsemnpoliti", "alarm_sound"));
 
-    public static final StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, AlarmSoundPayload> STREAM_CODEC =
+    public static final StreamCodec<ByteBuf, AlarmSoundPayload> STREAM_CODEC =
         StreamCodec.composite(ResourceLocation.STREAM_CODEC, AlarmSoundPayload::soundId, AlarmSoundPayload::new);
 
     @Override
