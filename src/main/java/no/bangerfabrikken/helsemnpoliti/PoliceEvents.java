@@ -665,38 +665,10 @@ public final class PoliceEvents {
         data.tickPrisoner(player);
     }
 
-    private static boolean isNaturalPrisonBlock(net.minecraft.world.level.block.state.BlockState state) {
-        return state.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD)
-            || state.is(net.minecraft.tags.BlockTags.BASE_STONE_NETHER)
-            || state.is(net.minecraft.tags.BlockTags.DIRT)
-            || state.is(net.minecraft.tags.BlockTags.SAND)
-            || state.is(net.minecraft.world.level.block.Blocks.GRAVEL)
-            || state.is(net.minecraft.world.level.block.Blocks.SUSPICIOUS_GRAVEL)
-            || state.is(net.minecraft.world.level.block.Blocks.CLAY)
-            || state.is(net.minecraft.tags.BlockTags.LOGS)
-            || state.is(net.minecraft.tags.BlockTags.LEAVES)
-            || state.is(net.minecraft.tags.BlockTags.SNOW)
-            || state.is(net.minecraft.tags.BlockTags.ICE)
-            || state.is(net.minecraft.tags.BlockTags.COAL_ORES)
-            || state.is(net.minecraft.tags.BlockTags.IRON_ORES)
-            || state.is(net.minecraft.tags.BlockTags.COPPER_ORES)
-            || state.is(net.minecraft.tags.BlockTags.GOLD_ORES)
-            || state.is(net.minecraft.tags.BlockTags.REDSTONE_ORES)
-            || state.is(net.minecraft.tags.BlockTags.LAPIS_ORES)
-            || state.is(net.minecraft.tags.BlockTags.DIAMOND_ORES)
-            || state.is(net.minecraft.tags.BlockTags.EMERALD_ORES)
-            || state.is(net.minecraft.world.level.block.Blocks.NETHER_QUARTZ_ORE);
-    }
-
     @SubscribeEvent
     public static void onBlockBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) {
-        if (!(event.getPlayer() instanceof ServerPlayer player)
-            || !PoliceData.get(player.getServer()).isJailed(player.getUUID())) return;
-
-        if (isNaturalPrisonBlock(event.getState())) return;
-
-        event.setCanceled(true);
-        player.displayClientMessage(Component.literal("§cDu kan bare ødelegge naturlige blokker mens du sitter i fengsel."), true);
+        // Prisoners may break every block type to dig an escape tunnel.
+        // No cancellation here: cell floors and all blocks below the prison are breakable.
     }
 
     @SubscribeEvent
