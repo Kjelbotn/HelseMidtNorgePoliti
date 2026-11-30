@@ -14,6 +14,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import no.bangerfabrikken.helsemnpoliti.network.AlarmSoundPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
@@ -588,11 +590,18 @@ public final class PoliceData extends SavedData {
             entry.actor() + (entry.details().isBlank() ? "" : " | " + entry.details());
     }
 
-    private void playMainEntranceSiren(ServerPlayer prisoner) {
-        // Play from the server so every nearby client receives the registered sound
-        // through Minecraft's normal sound system and the RECORDS volume category.
-        prisoner.serverLevel().playSound(null, prisoner.getX(), prisoner.getY(), prisoner.getZ(),
-            ModSounds.DANGER_SIREN.get(), net.minecraft.sounds.SoundSource.RECORDS, 1.0F, 1.0F);
+    private void playMainEntranceSiren(ServerPlayer source) {
+        // Explicitly tell every player within 250 blocks to play the sound locally.
+        // This avoids relying on the server's positional sound-event broadcast.
+        ResourceLocation soundId = ResourceLocation.fromNamespaceAndPath(
+            HelseMidtNorgePoliti.MOD_ID, "danger_siren_alarm");
+        double maxDistanceSqr = 250.0D * 250.0D;
+        AlarmSoundPayload payload = new AlarmSoundPayload(soundId);
+        for (ServerPlayer online : source.getServer().getPlayerList().getPlayers()) {
+            if (online.serverLevel() != source.serverLevel()) continue;
+            if (online.distanceToSqr(source) > maxDistanceSqr) continue;
+            online.connection.send(new ClientboundCustomPayloadPacket(payload));
+        }
     }
 
     public void triggerAlarm(ServerPlayer prisoner, String type) {
