@@ -18,6 +18,8 @@ import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 
 public final class PoliceEvents {
@@ -667,8 +669,24 @@ public final class PoliceEvents {
 
     @SubscribeEvent
     public static void onBlockBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) {
-        // Prisoners may break every block type to dig an escape tunnel.
-        // No cancellation here: cell floors and all blocks below the prison are breakable.
+        if (!(event.getPlayer() instanceof ServerPlayer player)) return;
+        PoliceData data = PoliceData.get(player.getServer());
+        if (!data.isJailed(player.getUUID())) return;
+
+        var state = event.getState();
+        boolean stoneBlock = state.is(BlockTags.BASE_STONE_OVERWORLD)
+            || state.is(BlockTags.STONE_BRICKS)
+            || state.is(Blocks.COBBLESTONE)
+            || state.is(Blocks.MOSSY_COBBLESTONE)
+            || state.is(Blocks.COBBLED_DEEPSLATE)
+            || state.is(Blocks.BLACKSTONE)
+            || state.is(Blocks.BASALT)
+            || state.is(Blocks.POLISHED_BASALT);
+
+        if (!stoneBlock || !data.canPrisonerDigAt(player.getUUID(), player.level().dimension(), event.getPos())) {
+            event.setCanceled(true);
+            player.displayClientMessage(Component.literal("§cDu kan bare grave i steinblokkene under gulvet i din egen celle."), true);
+        }
     }
 
     @SubscribeEvent
