@@ -14,6 +14,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import no.bangerfabrikken.helsemnpoliti.network.AlarmSoundPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
@@ -40,6 +42,10 @@ public final class PoliceData extends SavedData {
     private int yardMinX, yardMinY, yardMinZ, yardMaxX, yardMaxY, yardMaxZ;
     private boolean yardConfigured;
     private boolean yardOpen;
+    private String mainEntranceDimension = "";
+    private int mainEntranceX, mainEntranceY, mainEntranceZ;
+    private boolean mainEntranceConfigured;
+    private final Map<UUID, Long> pendingMainEntranceSirenRepeats = new HashMap<>();
     private final Map<UUID, Long> yardVisitEnds = new HashMap<>();
     private boolean nightLockdown;
     private boolean policeBaseConfigured;
@@ -126,6 +132,11 @@ public final class PoliceData extends SavedData {
         data.jailAreaMaxX=tag.getInt("JailAreaMaxX"); data.jailAreaMaxY=tag.getInt("JailAreaMaxY"); data.jailAreaMaxZ=tag.getInt("JailAreaMaxZ");
         data.yardConfigured = tag.getBoolean("YardConfigured");
         data.yardOpen = tag.getBoolean("YardOpen");
+        data.mainEntranceConfigured = tag.getBoolean("MainEntranceConfigured");
+        data.mainEntranceDimension = tag.getString("MainEntranceDimension");
+        data.mainEntranceX = tag.getInt("MainEntranceX");
+        data.mainEntranceY = tag.getInt("MainEntranceY");
+        data.mainEntranceZ = tag.getInt("MainEntranceZ");
         data.yardDimension = tag.getString("YardDimension");
         data.yardMinX=tag.getInt("YardMinX"); data.yardMinY=tag.getInt("YardMinY"); data.yardMinZ=tag.getInt("YardMinZ");
         data.yardMaxX=tag.getInt("YardMaxX"); data.yardMaxY=tag.getInt("YardMaxY"); data.yardMaxZ=tag.getInt("YardMaxZ");
@@ -227,6 +238,11 @@ public final class PoliceData extends SavedData {
         tag.putInt("JailAreaMinX",jailAreaMinX); tag.putInt("JailAreaMinY",jailAreaMinY); tag.putInt("JailAreaMinZ",jailAreaMinZ);
         tag.putInt("JailAreaMaxX",jailAreaMaxX); tag.putInt("JailAreaMaxY",jailAreaMaxY); tag.putInt("JailAreaMaxZ",jailAreaMaxZ);
         tag.putBoolean("YardConfigured", yardConfigured); tag.putBoolean("YardOpen", yardOpen);
+        tag.putBoolean("MainEntranceConfigured", mainEntranceConfigured);
+        tag.putString("MainEntranceDimension", mainEntranceDimension);
+        tag.putInt("MainEntranceX", mainEntranceX);
+        tag.putInt("MainEntranceY", mainEntranceY);
+        tag.putInt("MainEntranceZ", mainEntranceZ);
         tag.putString("YardDimension", yardDimension);
         tag.putInt("YardMinX",yardMinX); tag.putInt("YardMinY",yardMinY); tag.putInt("YardMinZ",yardMinZ);
         tag.putInt("YardMaxX",yardMaxX); tag.putInt("YardMaxY",yardMaxY); tag.putInt("YardMaxZ",yardMaxZ);
@@ -381,6 +397,22 @@ public final class PoliceData extends SavedData {
         Prisoner p = prisoners.get(player);
         return p == null ? 0 : p.cellId();
     }
+
+    /**
+     * Escape tunnels may only be started through the stone floor inside the
+     * prisoner's own cell. Cell walls, furniture, and all blocks outside the
+     * cell footprint remain protected. Once below the floor, the tunnel can
+     * continue downward without a lower Y limit.
+     */
+    public boolean canPrisonerDigAt(UUID playerId, ResourceKey<Level> dimension, net.minecraft.core.BlockPos pos) {
+        JailCell cell = cells.get(getCellId(playerId));
+        if (cell == null || !cell.areaConfigured
+            || !cell.dimension.equals(dimension.location().toString())) return false;
+
+        boolean insideCellFootprint = pos.getX() > cell.minX && pos.getX() < cell.maxX
+            && pos.getZ() > cell.minZ && pos.getZ() < cell.maxZ;
+        return insideCellFootprint && pos.getY() <= cell.minY;
+    }
     public boolean assignCell(ServerPlayer player, int id) {
         Prisoner p = prisoners.get(player.getUUID());
         if (p == null || !isCellConfigured(id) || (isCellOccupied(id) && p.cellId() != id)) return false;
@@ -464,6 +496,35 @@ public final class PoliceData extends SavedData {
         setDirty();
     }
     public boolean isYardConfigured() { return yardConfigured; }
+
+    public boolean setMainEntranceDoor(ServerPlayer player) {
+        net.minecraft.world.phys.HitResult hit = player.pick(6.0D, 0.0F, false);
+        if (!(hit instanceof net.minecraft.world.phys.BlockHitResult blockHit)) return false;
+        // Accept modded door blocks as well as vanilla doors. Some doors (for example
+        // Ad Astra's Iron Sliding Door) do not extend vanilla DoorBlock.
+        net.minecraft.core.BlockPos pos = blockHit.getBlockPos();
+        if (player.level().getBlockState(pos).isAir()) return false;
+        mainEntranceDimension = player.level().dimension().location().toString();
+        mainEntranceX = pos.getX(); mainEntranceY = pos.getY(); mainEntranceZ = pos.getZ();
+        mainEntranceConfigured = true;
+        setDirty();
+        return true;
+    }
+
+    public boolean isMainEntranceDoor(ResourceKey<Level> dimension, net.minecraft.core.BlockPos pos) {
+        return mainEntranceConfigured
+            && mainEntranceDimension.equals(dimension.location().toString())
+            && mainEntranceX == pos.getX() && mainEntranceZ == pos.getZ()
+            && (pos.getY() == mainEntranceY || pos.getY() == mainEntranceY + 1);
+    }
+
+    private boolean isNearMainEntrance(ServerPlayer player, double radius) {
+        return mainEntranceConfigured
+            && mainEntranceDimension.equals(player.level().dimension().location().toString())
+            && player.distanceToSqr(mainEntranceX + 0.5D, mainEntranceY + 0.5D, mainEntranceZ + 0.5D)
+                <= radius * radius;
+    }
+
     public boolean isInsideYard(ServerPlayer player) {
         return yardConfigured && player.level().dimension().location().toString().equals(yardDimension)
             && player.getX() >= yardMinX && player.getX() <= yardMaxX+1
@@ -509,8 +570,15 @@ public final class PoliceData extends SavedData {
     }
 
     public List<PoliceLogEntry> getArrestHistory(UUID targetId) {
-        return policeLog.stream().filter(entry -> targetId != null && targetId.equals(entry.targetId())
-            && (entry.action().equals("Arrestasjon") || entry.action().equals("Løslatelse"))).limit(20).toList();
+        // policeLog is newest-first. Keep only the five most recent arrests,
+        // then reverse them so the oldest of those five appears first in chat.
+        List<PoliceLogEntry> recentArrests = policeLog.stream()
+            .filter(entry -> targetId != null && targetId.equals(entry.targetId())
+                && entry.action().equals("Arrestasjon"))
+            .limit(5)
+            .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+        Collections.reverse(recentArrests);
+        return List.copyOf(recentArrests);
     }
 
     public static String formatLogEntry(PoliceLogEntry entry) {
@@ -522,6 +590,20 @@ public final class PoliceData extends SavedData {
             entry.actor() + (entry.details().isBlank() ? "" : " | " + entry.details());
     }
 
+    private void playMainEntranceSiren(ServerPlayer source) {
+        // Explicitly tell every player within 250 blocks to play the sound locally.
+        // This avoids relying on the server's positional sound-event broadcast.
+        ResourceLocation soundId = ResourceLocation.fromNamespaceAndPath(
+            HelseMidtNorgePoliti.MOD_ID, "danger_siren_alarm");
+        double maxDistanceSqr = 250.0D * 250.0D;
+        AlarmSoundPayload payload = new AlarmSoundPayload(soundId);
+        for (ServerPlayer online : source.getServer().getPlayerList().getPlayers()) {
+            if (online.serverLevel() != source.serverLevel()) continue;
+            if (online.distanceToSqr(source) > maxDistanceSqr) continue;
+            online.connection.send(new ClientboundCustomPayloadPacket(payload));
+        }
+    }
+
     public void triggerAlarm(ServerPlayer prisoner, String type) {
         String key = prisoner.getUUID() + ":" + type;
         if (!activeAlarms.add(key)) return;
@@ -531,10 +613,37 @@ public final class PoliceData extends SavedData {
         alarmHistory.add(0, java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm:ss")) + " - " + message);
         while (alarmHistory.size() > 50) alarmHistory.remove(alarmHistory.size() - 1);
         setDirty();
+        if ("Rømningsforsøk ved hovedinngangen".equals(type)) {
+            playMainEntranceSiren(prisoner);
+            pendingMainEntranceSirenRepeats.put(prisoner.getUUID(),
+                prisoner.serverLevel().getGameTime() + 125L);
+        }
         Component alert = Component.literal("§c§l" + message);
         for (ServerPlayer online : prisoner.getServer().getPlayerList().getPlayers()) {
             if (online.hasPermissions(2) || ranks.containsKey(online.getUUID())) online.sendSystemMessage(alert);
         }
+    }
+
+    public void registerSuccessfulEscape(ServerPlayer prisoner) {
+        Prisoner escaped = prisoners.remove(prisoner.getUUID());
+        if (escaped == null) return;
+        UUID id = prisoner.getUUID();
+        pendingMainEntranceSirenRepeats.remove(id);
+        yardVisitEnds.remove(id);
+        // A successful escape ends the prison sentence, so return the exact
+        // inventory snapshot captured at arrest, including armor and offhand.
+        restoreSavedInventory(prisoner);
+        activeAlarms.removeIf(key -> key.startsWith(id + ":"));
+        setDirty();
+        logAction("Rømning", id, escaped.name(), "System", "Gravde seg ut av fengselet");
+        Component notice = Component.literal("§c§l[HMN POLITI] §f" + escaped.name()
+            + " §char rømt fra fengselet!");
+        for (ServerPlayer online : prisoner.getServer().getPlayerList().getPlayers()) {
+            if (online.hasPermissions(2) || ranks.containsKey(online.getUUID())) {
+                online.sendSystemMessage(notice);
+            }
+        }
+        prisoner.sendSystemMessage(Component.literal("§aDu har rømt fra fengselet!"));
     }
 
     public void clearAlarm(ServerPlayer prisoner, String type) {
@@ -544,6 +653,8 @@ public final class PoliceData extends SavedData {
     public List<String> getAlarmHistory() { return List.copyOf(alarmHistory); }
 
     public void testAlarm(ServerPlayer sender) {
+        // Play the same siren used by a real main-entrance escape alarm.
+        playMainEntranceSiren(sender);
         Component alert = Component.literal("§c§l[HMN ALARM] Alarmtest utført av " + sender.getGameProfile().getName());
         for (ServerPlayer online : sender.getServer().getPlayerList().getPlayers()) {
             if (online.hasPermissions(2) || ranks.containsKey(online.getUUID())) online.sendSystemMessage(alert);
@@ -577,6 +688,12 @@ public final class PoliceData extends SavedData {
     public boolean isJailed(UUID id) { return prisoners.containsKey(id); }
 
     public void tickPrisoner(ServerPlayer player) {
+        Long repeatAt = pendingMainEntranceSirenRepeats.get(player.getUUID());
+        if (repeatAt != null && player.serverLevel().getGameTime() >= repeatAt) {
+            pendingMainEntranceSirenRepeats.remove(player.getUUID());
+            playMainEntranceSiren(player);
+            clearAlarm(player, "Rømningsforsøk ved hovedinngangen");
+        }
         Prisoner prisoner = prisoners.get(player.getUUID());
         if (prisoner == null) return;
         if (prisoner.remainingMillis() <= 0) {
@@ -590,22 +707,32 @@ public final class PoliceData extends SavedData {
         tickYardVisit(player);
         int cellId = getCellId(player.getUUID());
         JailCell cell = cells.get(cellId);
+        // A prisoner may tunnel down out of their cell even during night lockdown.
+        // Leaving the configured jail boundary by any route counts as a successful escape.
         boolean outsideCellAtNight = nightLockdown && cell != null && cell.areaConfigured
             && (!player.level().dimension().location().toString().equals(cell.dimension)
                 || player.getX() < cell.minX || player.getX() > cell.maxX + 1
-                || player.getY() < cell.minY || player.getY() > cell.maxY + 1
+                || player.getY() > cell.maxY + 1
                 || player.getZ() < cell.minZ || player.getZ() > cell.maxZ + 1);
         if (outsideCellAtNight) {
             triggerAlarm(player, "Rømningsforsøk fra celle under nattinnlåsing");
             teleportToCell(player);
         } else clearAlarm(player, "Rømningsforsøk fra celle under nattinnlåsing");
 
-        boolean outsideJail = jailAreaConfigured && !isInsideJailArea(player);
-        if (outsideJail) {
-            triggerAlarm(player, "Rømningsforsøk utenfor fengselsområdet");
-            teleportToCell(player);
-            player.sendSystemMessage(Component.literal("§cDu kan ikke forlate fengselsområdet."));
-        } else clearAlarm(player, "Rømningsforsøk utenfor fengselsområdet");
+        if (jailAreaConfigured && !isInsideJailArea(player)) {
+            // The main entrance is a secured boundary, not an escape route.
+            // Catch the prisoner just outside the configured jail area if they
+            // crossed near the entrance, trigger the siren, and return them to
+            // their assigned cell instead of registering a successful escape.
+            if (isNearMainEntrance(player, 8.0D)) {
+                triggerAlarm(player, "Rømningsforsøk ved hovedinngangen");
+                teleportToCell(player);
+                player.sendSystemMessage(Component.literal("§cHovedinngangen er låst. Rømningsforsøket er registrert."));
+                return;
+            }
+            registerSuccessfulEscape(player);
+            return;
+        }
         if (jailAreaConfigured) return;
         if (!jailConfigured) return;
         ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(jailDimension));
@@ -745,6 +872,25 @@ public final class PoliceData extends SavedData {
         enforce(player);
     }
 
+    private void restoreSavedInventory(ServerPlayer player) {
+        ListTag inventorySnapshot = savedInventories.remove(player.getUUID());
+        if (inventorySnapshot == null) return;
+
+        var inventory = player.getInventory();
+        inventory.clearContent();
+        for (int i = 0; i < inventorySnapshot.size(); i++) {
+            CompoundTag itemEntry = inventorySnapshot.getCompound(i);
+            int slot = itemEntry.getInt("Slot");
+            if (slot < 0 || slot >= inventory.getContainerSize()) continue;
+            ItemStack.parse(player.registryAccess(), itemEntry.getCompound("Stack"))
+                .ifPresent(stack -> inventory.setItem(slot, stack));
+        }
+        inventory.setChanged();
+        player.containerMenu.setCarried(ItemStack.EMPTY);
+        player.inventoryMenu.broadcastChanges();
+        player.containerMenu.broadcastChanges();
+    }
+
     private void releasePlayer(ServerPlayer player, Prisoner prisoner, String message) {
         prisoners.remove(player.getUUID());
         logAction("Løslatelse", player.getUUID(), prisoner.name(), "System/Politi", prisoner.reason());
@@ -761,22 +907,7 @@ public final class PoliceData extends SavedData {
         }
 
         // Restore the exact inventory snapshot once the player is released.
-        ListTag inventorySnapshot = savedInventories.remove(player.getUUID());
-        if (inventorySnapshot != null) {
-            var inventory = player.getInventory();
-            inventory.clearContent();
-            for (int i = 0; i < inventorySnapshot.size(); i++) {
-                CompoundTag itemEntry = inventorySnapshot.getCompound(i);
-                int slot = itemEntry.getInt("Slot");
-                if (slot < 0 || slot >= inventory.getContainerSize()) continue;
-                ItemStack.parse(player.registryAccess(), itemEntry.getCompound("Stack"))
-                    .ifPresent(stack -> inventory.setItem(slot, stack));
-            }
-            inventory.setChanged();
-            player.containerMenu.setCarried(ItemStack.EMPTY);
-            player.inventoryMenu.broadcastChanges();
-            player.containerMenu.broadcastChanges();
-        }
+        restoreSavedInventory(player);
         setDirty();
 
         player.displayClientMessage(Component.empty(), true);

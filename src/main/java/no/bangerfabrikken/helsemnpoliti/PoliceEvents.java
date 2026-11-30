@@ -18,6 +18,8 @@ import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 
 public final class PoliceEvents {
@@ -449,6 +451,17 @@ public final class PoliceEvents {
             .then(Commands.literal("cell").redirect(dispatcher.getRoot().getChild("jailcell")))
             .then(Commands.literal("area").redirect(dispatcher.getRoot().getChild("jailarea")))
             .then(Commands.literal("set").redirect(dispatcher.getRoot().getChild("jailset")))
+            .then(Commands.literal("entrance")
+                .then(Commands.literal("set").requires(source -> source.hasPermission(4)).executes(context -> {
+                    ServerPlayer player = context.getSource().getPlayerOrException();
+                    PoliceData data = PoliceData.get(context.getSource().getServer());
+                    if (!data.setMainEntranceDoor(player)) {
+                        context.getSource().sendFailure(Component.literal("Se på en av blokkene i hovedinngangsdøren og prøv igjen."));
+                        return 0;
+                    }
+                    context.getSource().sendSuccess(() -> Component.literal("§aFengselets hovedinngang er registrert."), true);
+                    return Command.SINGLE_SUCCESS;
+                })))
             .then(Commands.literal("yard")
                 .then(Commands.literal("pos1").requires(source -> source.hasPermission(4)).executes(context -> {
                     ServerPlayer player=context.getSource().getPlayerOrException();
@@ -466,6 +479,7 @@ public final class PoliceEvents {
             .executes(context -> {
                 context.getSource().sendSuccess(() -> Component.literal("§9/j list §7- innsatte | §9/j check <spiller> §7- fengselsstatus"),false);
                 context.getSource().sendSuccess(() -> Component.literal("§9/j yard pos1|pos2 §7- marker luftegårdens grenser. Innsatte åpner døren selv."),false);
+                context.getSource().sendSuccess(() -> Component.literal("§9/j entrance set §7- marker hovedinngangsdøren for rømningsalarm."),false);
                 return Command.SINGLE_SUCCESS;
             }));
         dispatcher.register(Commands.literal("politi")
@@ -655,11 +669,32 @@ public final class PoliceEvents {
 
     @SubscribeEvent
     public static void onBlockBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) {
-        if (event.getPlayer() instanceof ServerPlayer player
-            && PoliceData.get(player.getServer()).isJailed(player.getUUID())) {
+        if (!(event.getPlayer() instanceof ServerPlayer player)) return;
+        PoliceData data = PoliceData.get(player.getServer());
+        if (!data.isJailed(player.getUUID())) return;
+
+        var state = event.getState();
+        // Chipped's Tiny Lodestone Bricks are used as the prison floor,
+        // so explicitly allow that modded block as a diggable tunnel material.
+        boolean tinyLodestoneBricks = net.minecraft.core.registries.BuiltInRegistries.BLOCK
+            .getKey(state.getBlock()).equals(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("chipped", "tiny_lodestone_bricks"));
+        boolean diggableGround = tinyLodestoneBricks
+            || state.is(BlockTags.BASE_STONE_OVERWORLD)
+            || state.is(BlockTags.STONE_BRICKS)
+            || state.is(BlockTags.DIRT)
+            || state.is(Blocks.GRASS_BLOCK)
+            || state.is(Blocks.MYCELIUM)
+            || state.is(Blocks.COBBLESTONE)
+            || state.is(Blocks.MOSSY_COBBLESTONE)
+            || state.is(Blocks.COBBLED_DEEPSLATE)
+            || state.is(Blocks.BLACKSTONE)
+            || state.is(Blocks.BASALT)
+            || state.is(Blocks.POLISHED_BASALT);
+
+        if (!diggableGround || !data.canPrisonerDigAt(player.getUUID(), player.level().dimension(), event.getPos())) {
             event.setCanceled(true);
-            PoliceData.get(player.getServer()).triggerAlarm(player, "Forsøk på å ødelegge blokk i fengselet");
-            player.displayClientMessage(Component.literal("§cDu kan ikke ødelegge blokker mens du sitter i fengsel."), true);
+            player.displayClientMessage(Component.literal("§cDu kan bare grave i stein- og jordblokker under gulvet i din egen celle."), true);
         }
     }
 
@@ -690,6 +725,9 @@ public final class PoliceEvents {
         PoliceData data = PoliceData.get(player.getServer());
         if (!data.isJailed(player.getUUID())) return;
         var block = event.getLevel().getBlockState(event.getPos()).getBlock();
+        // The main entrance door must remain usable by prisoners. The escape
+        // alarm and return-to-cell logic runs only after the prisoner crosses
+        // outside the configured jail area near the entrance (tickPrisoner).
         if (block instanceof DoorBlock) {
             if (data.isConfiguredCellDoor(player.level().dimension(), event.getPos())) {
                 if (!data.canUseCellDoor(player.getUUID(), player.level().dimension(), event.getPos())) {
