@@ -588,6 +588,26 @@ public final class PoliceData extends SavedData {
         }
     }
 
+    public void registerSuccessfulEscape(ServerPlayer prisoner) {
+        Prisoner escaped = prisoners.remove(prisoner.getUUID());
+        if (escaped == null) return;
+        UUID id = prisoner.getUUID();
+        pendingMainEntranceSirenRepeats.remove(id);
+        yardVisitEnds.remove(id);
+        savedInventories.remove(id);
+        activeAlarms.removeIf(key -> key.startsWith(id + ":"));
+        setDirty();
+        logAction("Rømning", id, escaped.name(), "System", "Gravde seg ut av fengselet");
+        Component notice = Component.literal("§c§l[HMN POLITI] §f" + escaped.name()
+            + " §char rømt fra fengselet!");
+        for (ServerPlayer online : prisoner.getServer().getPlayerList().getPlayers()) {
+            if (online.hasPermissions(2) || ranks.containsKey(online.getUUID())) {
+                online.sendSystemMessage(notice);
+            }
+        }
+        prisoner.sendSystemMessage(Component.literal("§aDu har rømt fra fengselet!"));
+    }
+
     public void clearAlarm(ServerPlayer prisoner, String type) {
         activeAlarms.remove(prisoner.getUUID() + ":" + type);
     }
@@ -649,22 +669,22 @@ public final class PoliceData extends SavedData {
         tickYardVisit(player);
         int cellId = getCellId(player.getUUID());
         JailCell cell = cells.get(cellId);
+        // A prisoner may tunnel down out of their cell even during night lockdown.
+        // Leaving the configured jail boundary by any route counts as a successful escape.
         boolean outsideCellAtNight = nightLockdown && cell != null && cell.areaConfigured
             && (!player.level().dimension().location().toString().equals(cell.dimension)
                 || player.getX() < cell.minX || player.getX() > cell.maxX + 1
-                || player.getY() < cell.minY || player.getY() > cell.maxY + 1
+                || player.getY() > cell.maxY + 1
                 || player.getZ() < cell.minZ || player.getZ() > cell.maxZ + 1);
         if (outsideCellAtNight) {
             triggerAlarm(player, "Rømningsforsøk fra celle under nattinnlåsing");
             teleportToCell(player);
         } else clearAlarm(player, "Rømningsforsøk fra celle under nattinnlåsing");
 
-        boolean outsideJail = jailAreaConfigured && !isInsideJailArea(player);
-        if (outsideJail) {
-            triggerAlarm(player, "Rømningsforsøk utenfor fengselsområdet");
-            teleportToCell(player);
-            player.sendSystemMessage(Component.literal("§cDu kan ikke forlate fengselsområdet."));
-        } else clearAlarm(player, "Rømningsforsøk utenfor fengselsområdet");
+        if (jailAreaConfigured && !isInsideJailArea(player)) {
+            registerSuccessfulEscape(player);
+            return;
+        }
         if (jailAreaConfigured) return;
         if (!jailConfigured) return;
         ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(jailDimension));
